@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Absensi Santri PPAM Cipancur</title>
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#215d3e">
+    <link rel="apple-touch-icon" href="icon.svg">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <!-- ========== VIEW: LOGIN ========== -->
+    <section id="view-login" class="view active" style="background: var(--primary-color); height: 100vh; display: flex; align-items: center; justify-content: center; position: fixed; width: 100%; top: 0; left: 0; z-index: 5000;">
+        <div class="card" style="width: 90%; max-width: 400px; padding: 2.5rem 2rem;">
+            <div style="text-align: center; margin-bottom: 2rem;">
+                <div style="font-size: 3rem; margin-bottom: 10px;">🕌</div>
+                <h2 style="color: var(--primary-dark); font-weight: 800;">Absensi PPAM</h2>
+                <p style="color: var(--text-muted); font-size: 0.9rem;">Masuk untuk mengelola data</p>
+            </div>
+            
+            <form id="form-login">
+                <div class="filter-group" style="margin-bottom: 1.5rem;">
+                    <label class="filter-label">Email Admin</label>
+                    <input type="email" id="login-email" class="search-input" placeholder="email@contoh.com" required style="padding-left: 15px; background: #f0f3f1;">
+                </div>
+                <div class="filter-group" style="margin-bottom: 2rem;">
+                    <label class="filter-label">Password</label>
+                    <input type="password" id="login-password" class="search-input" placeholder="••••••••" required style="padding-left: 15px; background: #f0f3f1;">
+                </div>
+                <button type="submit" id="btn-submit-login" class="btn-primary">Masuk Sekarang</button>
+            </form>
+            <div style="margin-top: 1.5rem; text-align: center;">
+                <p style="color: var(--text-muted); font-size: 0.85rem; margin-bottom: 1rem;">— atau —</p>
+                <button type="button" id="btn-google-login" class="btn-primary" style="background: white; color: #444; border: 1px solid #ddd; display: flex; align-items: center; justify-content: center; gap: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
+                    <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" width="18" height="18">
+                    Masuk dengan Google
+                </button>
+            </div>
+            <p id="login-error" style="color: #c62828; font-size: 0.85rem; text-align: center; margin-top: 15px; display: none; font-weight: 600;"></p>
+        </div>
+    </section>
+
+    <nav class="bottom-nav" style="display: none;">
+        <a href="#" class="nav-link active" data-target="view-absen">
+            <span class="icon">📋</span>
+            <span class="text">Pantau</span>
+        </a>
+        <a href="#" class="nav-link" data-target="view-santri">
+            <span class="icon">👤</span>
+            <span class="text">Santri</span>
+        </a>
+        <a href="#" class="nav-link" data-target="view-poin">
+            <span class="icon">⚖️</span>
+            <span class="text">Poin</span>
+            <span id="badge-poin-notif" class="badge-nav" style="display:none;">!</span>
+        </a>
+    </nav>
+
+    <main id="app-container">
+
+        <!-- ========== VIEW 1: PANTAU ABSENSI ========== -->
+        <section id="view-absen" class="view active">
+            <header class="view-header">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+                    <h2 style="margin:0;">Pantau Absensi</h2>
+                    <div style="display:flex; gap:15px;">
+                        <button id="btn-logout" style="background:none; border:none; font-size:1.2rem; cursor:pointer;" title="Keluar">🚪</button>
+                        <button id="btn-semua-kegiatan" style="background:none; border:none; font-size:1.2rem; cursor:pointer;" title="Katalog Semua Kegiatan">📑</button>
+                        <button id="btn-refresh-pantau" style="background:none; border:none; font-size:1.2rem; cursor:pointer;" title="Refresh Jadwal">🔄</button>
+                    </div>
+                </div>
+                
+                <div class="date-nav-container">
+                    <button id="btn-prev-date" class="btn-date">❮</button>
+                    <div class="date-display-wrapper">
+                        <input type="date" id="pantau-date-picker" class="date-input-hidden">
+                        <div class="date-text-main" id="display-date-main">Memuat tanggal...</div>
+                    </div>
+                    <button id="btn-next-date" class="btn-date">❯</button>
+                </div>
+            </header>
+
+            <div id="pantau-container" style="padding: 0 1rem; margin-bottom: 100px;">
+                <div class="empty-state">Memuat jadwal...</div>
+            </div>
+        </section>
+
+        <!-- ========== VIEW 2: DATA SANTRI & LAPORAN ========== -->
+        <section id="view-santri" class="view">
+            <div id="laporan-filter">
+                <header class="view-header">
+                    <h2>Data Santri</h2>
+                    <p>Cari & lihat riwayat santri</p>
+                </header>
+
+                <div class="card" style="margin-top: -1rem;">
+                    <label class="filter-label">1. Rentang Waktu</label>
+                    <div class="chip-container" id="laporan-periode-chips" style="margin-bottom:12px;">
+                        <div class="chip active" data-range="today">Harian</div>
+                        <div class="chip" data-range="week">Minggu Ini</div>
+                        <div class="chip" data-range="custom">Kustom</div>
+                    </div>
+                    
+                    <div id="santri-date-nav-box" class="date-nav-container">
+                        <button id="btn-santri-prev" class="btn-date">❮</button>
+                        <div class="date-display-wrapper">
+                            <input type="date" id="santri-date-picker" class="date-input-hidden">
+                            <div class="date-text-main" id="display-date-santri">Memuat tanggal...</div>
+                        </div>
+                        <button id="btn-santri-next" class="btn-date">❯</button>
+                    </div>
+
+                    <div id="laporan-custom-date" style="display:none; grid-template-columns: 1fr 1fr; gap:10px; margin-bottom:20px;">
+                        <input type="date" id="laporan-mulai" class="search-input">
+                        <input type="date" id="laporan-selesai" class="search-input">
+                    </div>
+
+                    <hr style="border:0; border-top:1px solid #eee; margin:15px 0;">
+                    <label class="filter-label">2. Pilih Santri</label>
+                    
+                    <div class="search-container">
+                        <span class="search-icon">🔍</span>
+                        <input type="text" id="search-santri" class="search-input" placeholder="Cari nama santri...">
+                    </div>
+
+                    <div class="filter-group">
+                        <div class="chip-container" id="filter-gender">
+                            <div class="chip active" data-gender="all">Semua</div>
+                            <div class="chip" data-gender="L">👳 Ikhwan</div>
+                            <div class="chip" data-gender="P">🧕 Akhwat</div>
+                        </div>
+                    </div>
+
+                    <div class="filter-group">
+                        <div class="chip-container" id="filter-halaqah">
+                            <div class="chip active" data-halaqah="all">Semua Halaqah</div>
+                        </div>
+                    </div>
+
+                    <div id="laporan-list-santri" style="margin-top:15px;">
+                        <div class="empty-state">Memuat data santri...</div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="laporan-hasil" style="display:none;">
+                <header class="view-header" style="display:flex; align-items:center; gap:12px; padding: 1rem 1rem 2.5rem;">
+                    <button id="btn-kembali-laporan" style="background:rgba(255,255,255,0.2); border:none; color:white; font-size:1.3rem; cursor:pointer; border-radius:8px; padding:4px 10px;">←</button>
+                    <button id="btn-generate-laporan" style="display:none;"></button>
+                    <div>
+                        <h2 style="margin:0; font-size:1.2rem;">Riwayat Absensi</h2>
+                        <p id="laporan-hasil-sub" style="margin:0; opacity:0.9; font-size:0.85rem;"></p>
+                    </div>
+                </header>
+                <div id="tabel-laporan-container" style="padding:0 1rem; margin-top:-1rem; margin-bottom:100px;"></div>
+            </div>
+        </section>
+
+        <!-- ========== VIEW 3: POIN KEDISIPLINAN ========== -->
+        <section id="view-poin" class="view">
+            <header class="view-header">
+                <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+                    <div>
+                        <h2>Poin Kedisiplinan</h2>
+                        <p>Pantau & tebus poin santri</p>
+                    </div>
+                    <div style="display:flex; gap:8px;">
+                        <button id="btn-buka-aturan" style="background: rgba(255,255,255,0.2); color: white; border: 1px solid rgba(255,255,255,0.4); padding: 10px; border-radius: 12px; font-weight: 700; font-size: 1.1rem; cursor:pointer;">ⓘ</button>
+                        <button id="btn-input-pelanggaran" style="background: white; color: var(--primary-color); border: none; padding: 10px 15px; border-radius: 12px; font-weight: 700; font-size: 0.85rem; box-shadow: 0 4px 10px rgba(0,0,0,0.1); cursor:pointer;">+ Catat</button>
+                    </div>
+                </div>
+            </header>
+
+            <div class="card" style="margin-top: -1rem;">
+                <div class="search-container">
+                    <span class="search-icon">🔍</span>
+                    <input type="text" id="search-poin-santri" class="search-input" placeholder="Cari nama santri...">
+                </div>
+
+                <div class="filter-group">
+                    <span class="filter-label">Filter Gender</span>
+                    <div class="chip-container">
+                        <div class="chip active" data-gender-poin="all">Semua</div>
+                        <div class="chip" data-gender-poin="L">👳 Ikhwan</div>
+                        <div class="chip" data-gender-poin="P">🧕 Akhwat</div>
+                    </div>
+                </div>
+
+                <div class="filter-group">
+                    <span class="filter-label">Filter Halaqah</span>
+                    <div class="chip-container" id="filter-halaqah-poin">
+                        <div class="chip active" data-halaqah-poin="all">Semua</div>
+                    </div>
+                </div>
+                
+                <div id="list-skor-santri" style="margin-top: 15px;">
+                    <div class="empty-state">Memuat data poin...</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========== VIEW 4: PROFIL & INFO ========== -->
+        <section id="view-profil" class="view">
+            <header class="view-header">
+                <h2>Profil & Info</h2>
+                <p>Informasi aplikasi & manajemen</p>
+            </header>
+
+            <div class="card" style="margin-top: -1rem;">
+                <div style="text-align: center; margin-bottom: 1.5rem;">
+                    <div style="font-size: 3.5rem; margin-bottom: 10px;">🕌</div>
+                    <h3 style="color: var(--primary-dark); margin-bottom: 5px;">Absensi PPAM Cipancur</h3>
+                    <p style="color: var(--text-muted); font-size: 0.85rem;">Versi 4.0.0 (Stable)</p>
+                </div>
+
+                <div style="background: #f0f7f3; padding: 15px; border-radius: 12px; margin-bottom: 20px; border: 1px solid #e0eadd;">
+                    <h4 style="color: var(--primary-color); font-size: 0.9rem; margin-bottom: 8px;">ℹ️ Tentang Aplikasi</h4>
+                    <p style="font-size: 0.8rem; color: #444; line-height: 1.5;">
+                        Aplikasi ini digunakan untuk memantau kehadiran santri dan kedisiplinan (poin pelanggaran) secara real-time di Pondok Pesantren Al-Manshuriyah Cipancur.
+                    </p>
+                </div>
+
+                <div style="margin-bottom: 25px;">
+                    <h4 style="font-size: 0.9rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px; padding-bottom: 5px; border-bottom: 1px solid #eee;">👥 Daftar Admin Aktif</h4>
+                    <div id="list-admin-container">
+                        <div class="empty-state" style="padding: 1rem; font-size: 0.8rem;">Memuat daftar admin...</div>
+                    </div>
+                </div>
+
+                <button id="btn-logout-new" class="btn-primary" style="background: #c62828; box-shadow: 0 4px 15px rgba(198, 40, 40, 0.3);">
+                    🚪 Keluar dari Aplikasi
+                </button>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ========== GLOBAL MODALS (Root Level) ========== -->
+
+    <!-- Modal Input Absensi -->
+    <div id="modal-input-absen" class="view" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; z-index:1000; background:var(--bg-color); overflow-y:auto;">
+        <header class="view-header" style="display:flex; align-items:center; gap:12px; padding: 1rem 1rem 2.5rem;">
+            <button id="btn-tutup-modal" style="background:rgba(255,255,255,0.2); border:none; color:white; font-size:1.3rem; cursor:pointer; border-radius:8px; padding:4px 10px;">←</button>
+            <div>
+                <h2 id="modal-judul-kegiatan" style="margin:0; font-size:1.2rem;">Input Absensi</h2>
+                <p id="modal-sub-judul" style="margin:0; opacity:0.9; font-size:0.85rem;"></p>
+            </div>
+        </header>
+        <div id="container-absensi-grouped" style="margin-top:-1.5rem; padding: 0 1rem;">
+            <div class="group-wrapper">
+                <div class="group-header" onclick="toggleGroup('group-akhwat')">
+                    <span>🧕 Akhwat</span>
+                    <span id="icon-group-akhwat" class="group-icon">▼</span>
+                </div>
+                <div id="group-akhwat" class="group-content" style="display: none;">
+                    <div id="list-akhwat"></div>
+                </div>
+            </div>
+            <div class="group-wrapper">
+                <div class="group-header" onclick="toggleGroup('group-ikhwan')">
+                    <span>👳 Ikhwan</span>
+                    <span id="icon-group-ikhwan" class="group-icon">▼</span>
+                </div>
+                <div id="group-ikhwan" class="group-content" style="display: none;">
+                    <div id="list-ikhwan"></div>
+                </div>
+            </div>
+            <button id="btn-simpan-absen" class="btn-primary" style="margin: 20px 0 50px;">Simpan Absensi</button>
+        </div>
+    </div>
+
+    <!-- Modal Lihat Detail Absensi -->
+    <div id="modal-lihat-absen" class="view" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; z-index:1300; background:var(--bg-color); overflow-y:auto;">
+        <header class="view-header" style="display:flex; align-items:center; gap:12px; padding: 1rem 1rem 2.5rem;">
+            <button id="btn-tutup-modal-lihat" style="background:rgba(255,255,255,0.2); border:none; color:white; font-size:1.3rem; cursor:pointer; border-radius:8px; padding:4px 10px;">←</button>
+            <div style="flex:1;">
+                <h2 id="modal-lihat-judul" style="margin:0; font-size:1.2rem;">Detail Absensi</h2>
+                <p id="modal-lihat-sub" style="margin:0; opacity:0.9; font-size:0.85rem;"></p>
+            </div>
+            <button id="btn-ubah-absen-sesi" style="background:white; color:var(--primary-color); border:none; padding:8px 12px; border-radius:8px; font-weight:700; font-size:0.8rem; cursor:pointer;">✏️ Ubah</button>
+        </header>
+        <div id="container-detail-absensi-list" style="margin-top:-1.5rem; padding: 0 1rem; margin-bottom: 50px;"></div>
+    </div>
+
+    <!-- Modal Katalog Semua Kegiatan -->
+    <div id="modal-semua-kegiatan" class="view" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; z-index:1100; background:var(--bg-color); overflow-y:auto;">
+        <header class="view-header" style="display:flex; align-items:center; gap:12px; padding: 1rem 1rem 2.5rem;">
+            <button id="btn-tutup-katalog" style="background:rgba(255,255,255,0.2); border:none; color:white; font-size:1.3rem; cursor:pointer; border-radius:8px; padding:4px 10px;">←</button>
+            <div style="flex:1;">
+                <h2 style="margin:0; font-size:1.2rem;">Katalog Kegiatan</h2>
+                <p style="margin:0; opacity:0.9; font-size:0.85rem;">Seluruh jadwal pesantren</p>
+            </div>
+        </header>
+        <div id="container-katalog-list" style="margin-top:-1.5rem; padding: 0 1rem; margin-bottom: 50px;"></div>
+    </div>
+
+    <!-- Modal Riwayat Absensi Per Kegiatan -->
+    <div id="modal-riwayat-kegiatan" class="view" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; z-index:1200; background:var(--bg-color); overflow-y:auto;">
+        <header class="view-header" style="display:flex; align-items:center; gap:12px; padding: 1rem 1rem 2.5rem;">
+            <button id="btn-tutup-riwayat-kegiatan" style="background:rgba(255,255,255,0.2); border:none; color:white; font-size:1.3rem; cursor:pointer; border-radius:8px; padding:4px 10px;">←</button>
+            <div style="flex:1;">
+                <h2 id="riwayat-kegiatan-judul" style="margin:0; font-size:1.2rem;">Riwayat Absensi</h2>
+                <p id="riwayat-kegiatan-sub" style="margin:0; opacity:0.9; font-size:0.85rem;"></p>
+            </div>
+        </header>
+        <div id="container-riwayat-kegiatan-list" style="margin-top:-1.5rem; padding: 0 1rem; margin-bottom: 50px;"></div>
+    </div>
+
+    <!-- Modal Aturan Poin -->
+    <div id="modal-aturan-poin" class="view" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; z-index:1400; background:var(--bg-color); overflow-y:auto;">
+        <header class="view-header" style="display:flex; align-items:center; gap:12px; padding: 1rem 1rem 2.5rem;">
+            <button id="btn-tutup-aturan" style="background:rgba(255,255,255,0.2); border:none; color:white; font-size:1.3rem; cursor:pointer; border-radius:8px; padding:4px 10px;">←</button>
+            <div>
+                <h2 style="margin:0; font-size:1.2rem;">Aturan Poin</h2>
+                <p style="margin:0; opacity:0.9; font-size:0.85rem;">Ketentuan skor pelanggaran</p>
+            </div>
+        </header>
+        <div id="container-aturan-content" style="margin-top:-1.5rem; padding: 0 1rem 50px;"></div>
+    </div>
+
+    <!-- Modal Input Pelanggaran Manual -->
+    <div id="modal-input-pelanggaran" class="view" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; z-index:1000; background:var(--bg-color); overflow-y:auto;">
+        <header class="view-header" style="display:flex; align-items:center; gap:12px; padding: 1rem 1rem 2.5rem;">
+            <button id="btn-tutup-input-pelanggaran" style="background:rgba(255,255,255,0.2); border:none; color:white; font-size:1.3rem; cursor:pointer; border-radius:8px; padding:4px 10px;">←</button>
+            <div>
+                <h2 style="margin:0; font-size:1.2rem;">Catat Pelanggaran</h2>
+                <p style="margin:0; opacity:0.9; font-size:0.85rem;">Input manual di luar kegiatan</p>
+            </div>
+        </header>
+        <div class="card" style="margin-top: -1.5rem;">
+            <label class="filter-label">1. Pilih Santri</label>
+            <div class="search-container"><span class="search-icon">🔍</span><input type="text" id="search-santri-pelanggaran" class="search-input" placeholder="Cari nama..."></div>
+            <div class="filter-group">
+                <div class="chip-container">
+                    <div class="chip active" data-gender-manual="all">Semua</div>
+                    <div class="chip" data-gender-manual="L">👳 Ikhwan</div>
+                    <div class="chip" data-gender-manual="P">🧕 Akhwat</div>
+                </div>
+            </div>
+            <div class="filter-group">
+                <div class="chip-container" id="filter-halaqah-manual">
+                    <div class="chip active" data-halaqah-manual="all">Semua</div>
+                </div>
+            </div>
+            <div id="list-santri-pelanggaran" style="max-height: 200px; overflow-y: auto; margin-bottom: 20px; border: 1px solid #eee; border-radius: 8px;"></div>
+            <div id="form-pilih-pelanggaran" style="display:none;">
+                <label class="filter-label">2. Jenis Pelanggaran</label>
+                <div id="list-opsi-pelanggaran" class="mukholafah-opsi-list"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Detail Poin & Tebusan -->
+    <div id="modal-detail-poin" class="view" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; z-index:1000; background:var(--bg-color); overflow-y:auto;">
+        <header class="view-header" style="display:flex; align-items:center; gap:12px; padding: 1rem 1rem 2.5rem;">
+            <button id="btn-tutup-modal-poin" style="background:rgba(255,255,255,0.2); border:none; color:white; font-size:1.3rem; cursor:pointer; border-radius:8px; padding:4px 10px;">←</button>
+            <div>
+                <h2 id="modal-nama-santri-poin" style="margin:0; font-size:1.2rem;">Detail Poin</h2>
+                <p id="modal-jk-santri-poin" style="margin:0; opacity:0.9; font-size:0.85rem;"></p>
+            </div>
+        </header>
+        <div id="container-detail-poin" style="margin-top:-1.5rem; padding: 0 1rem; margin-bottom: 50px;"></div>
+    </div>
+
+    <!-- Modal Mukholafah Checklist -->
+    <div id="modal-mukholafah" class="modal-overlay">
+        <div class="modal-box">
+            <header class="modal-header">
+                <div><div class="modal-title">Catat Pelanggaran</div><div id="mukholafah-santri-name" class="modal-subtitle"></div></div>
+                <button class="btn-tutup-modal" onclick="app.tutupModalMukholafah()">✕</button>
+            </header>
+            <div class="modal-body"><div id="list-opsi-mukholafah" class="checklist-container"></div></div>
+            <footer class="modal-footer"><button class="btn-primary" onclick="app.tutupModalMukholafah()">Selesai</button></footer>
+        </div>
+    </div>
+
+    <!-- Bottom Sheet Pilihan Penebusan -->
+    <div id="sheet-pilihan-tebusan" class="bottom-sheet" style="display:none;">
+        <div class="bottom-sheet-overlay" onclick="app.tutupSheetTebusan()"></div>
+        <div class="bottom-sheet-content">
+            <div class="bottom-sheet-handle"></div>
+            <div class="bottom-sheet-header">
+                <div><div class="bottom-sheet-title">Pilih Metode Penebusan</div><div id="sheet-sub-title" class="bottom-sheet-subtitle"></div></div>
+                <button class="btn-tutup-sheet" onclick="app.tutupSheetTebusan()">✕</button>
+            </div>
+            <div id="list-opsi-tebusan" class="mukholafah-opsi-list"></div>
+        </div>
+    </div>
+
+    <script src="js/config.js"></script>
+    <script src="js/api-service.js"></script>
+    <script src="js/ui-controller.js"></script>
+    <script src="js/app.js"></script>
+    <script>
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('sw.js')
+                .then(reg => console.log('Service Worker terdaftar!', reg))
+                .catch(err => console.error('Gagal daftar Service Worker', err));
+        }
+    </script>
+</body>
+</html>

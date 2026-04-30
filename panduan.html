@@ -1,0 +1,435 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Panduan Admin: Input Database Supabase</title>
+    <style>
+        :root {
+            --primary-color: #215d3e;
+            --primary-dark: #0a2e27;
+            --bg-color: #f8faf9;
+            --card-bg: #ffffff;
+            --text-color: #333333;
+            --accent-color: #e8f5e9;
+        }
+
+        body {
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            line-height: 1.6;
+            margin: 0;
+            padding: 0;
+        }
+
+        .container {
+            max-width: 850px;
+            margin: 40px auto;
+            padding: 20px;
+        }
+
+        header {
+            background-color: var(--primary-color);
+            color: white;
+            padding: 40px 30px;
+            border-radius: 12px 12px 0 0;
+            text-align: center;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+        }
+
+        header h1 {
+            margin: 0;
+            font-size: 24pt;
+        }
+
+        header p {
+            margin: 10px 0 0;
+            opacity: 0.9;
+            font-size: 1.1rem;
+        }
+
+        .content {
+            background: var(--card-bg);
+            padding: 40px;
+            border-radius: 0 0 12px 12px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.05);
+        }
+
+        h2 {
+            color: var(--primary-dark);
+            border-left: 5px solid var(--primary-color);
+            padding-left: 15px;
+            margin-top: 35px;
+            font-size: 1.5rem;
+        }
+
+        .step-box {
+            background-color: var(--accent-color);
+            border-radius: 8px;
+            padding: 20px;
+            margin: 20px 0;
+            border-left: 4px solid var(--primary-color);
+        }
+
+        .alert-error {
+            background-color: #ffebee;
+            border-left: 4px solid #d32f2f;
+            padding: 15px;
+            margin: 20px 0;
+            color: #b71c1c;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+        }
+
+        th, td {
+            text-align: left;
+            padding: 12px;
+            border-bottom: 1px solid #eee;
+        }
+
+        th {
+            background-color: #f1f1f1;
+            color: var(--primary-dark);
+        }
+
+        code {
+            background: #eee;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: monospace;
+            font-weight: bold;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+
+        .badge-step { background: var(--primary-color); color: white; }
+        .badge-warning { background: #ff6f00; color: white; }
+
+        .alert-info {
+            background-color: #e3f2fd;
+            border-left: 4px solid #1565c0;
+            padding: 15px;
+            margin: 20px 0;
+            color: #0d3b6e;
+        }
+
+        .alert-warning {
+            background-color: #fff8e1;
+            border-left: 4px solid #ff6f00;
+            padding: 15px;
+            margin: 20px 0;
+            color: #7f4f00;
+        }
+
+        .code-block {
+            background: #1e1e1e;
+            color: #d4d4d4;
+            padding: 15px 20px;
+            border-radius: 8px;
+            font-family: monospace;
+            font-size: 0.95rem;
+            margin: 10px 0;
+            overflow-x: auto;
+            line-height: 1.8;
+        }
+
+        .footer {
+            text-align: center;
+            margin-top: 40px;
+            color: #888;
+            font-size: 0.9rem;
+        }
+
+        /* Responsive */
+        @media (max-width: 600px) {
+            .content { padding: 20px; }
+            header { padding: 25px 15px; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>Panduan Input Data Master</h1>
+        <p>Sistem Absensi Santri & Kegiatan Pesantren</p>
+    </header>
+
+    <div class="content">
+
+        <h2>Penting: Urutan Pengisian</h2>
+        <p>Karena data saling terhubung (relasional), pengisian data <strong>TIDAK BOLEH</strong> terbalik. Ikuti urutan ini agar tidak terjadi error:</p>
+        <ol>
+            <li><strong>Tabel Halaqah</strong> — harus diisi paling pertama sebagai induk data</li>
+            <li><strong>Tabel Santri</strong> — memerlukan data Halaqah yang sudah ada</li>
+            <li><strong>Tabel Kegiatan</strong> — bisa diisi kapan saja, tidak bergantung pada santri</li>
+        </ol>
+
+        <div class="alert-error">
+            <strong>Peringatan Error UUID (22P02):</strong><br>
+            Jika muncul error "invalid input syntax for type uuid", artinya kolom <code>id</code> diisi teks manual padahal seharusnya otomatis diisi sistem (UUID).
+            <br><em>Solusi: Jangan sentuh kolom <code>id</code> pada tabel <strong>santri</strong>, <strong>kegiatan</strong>, dan <strong>absensi</strong>. Biarkan sistem mengisinya sendiri.</em>
+            <br><br>⚠️ Pengecualian: Kolom <code>id</code> pada tabel <strong>halaqah</strong> memang diisi manual menggunakan huruf (A, B, C, dst).
+        </div>
+
+        <hr>
+
+        <!-- ===== HALAQAH ===== -->
+        <h2>1. Mengisi Tabel: <code>halaqah</code></h2>
+        <div class="badge badge-step">LANGKAH PERTAMA</div>
+        <p>Tabel ini adalah induk pengelompokan santri. Setiap baris mewakili satu kelompok halaqah.</p>
+
+        <table>
+            <thead><tr><th>Kolom</th><th>Cara Mengisi</th></tr></thead>
+            <tbody>
+                <tr>
+                    <td><code>id</code></td>
+                    <td>Isi <strong>manual</strong> dengan huruf kapital pendek. Contoh: <code>A</code>, <code>B</code>, <code>C</code>. Huruf ini yang akan dipakai sebagai kode referensi di tabel santri.</td>
+                </tr>
+                <tr>
+                    <td><code>nama_halaqah</code></td>
+                    <td>Nama lengkap halaqah. Contoh: <code>Imam Al-Bukhari</code>, <code>Sayyidi Ahmad bin Idris</code>.</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <div class="step-box">
+            <strong>Contoh data yang benar:</strong><br><br>
+            <code>id</code> = <strong>A</strong> → <code>nama_halaqah</code> = <strong>Imam Al-Bukhari</strong><br>
+            <code>id</code> = <strong>B</strong> → <code>nama_halaqah</code> = <strong>Sayyidi Ahmad bin Idris</strong><br>
+            <code>id</code> = <strong>C</strong> → <code>nama_halaqah</code> = <strong>Imam Syafi'i</strong> (jika nanti ada tambahan)
+        </div>
+
+        <hr>
+
+        <!-- ===== SANTRI ===== -->
+        <h2>2. Mengisi Tabel: <code>santri</code></h2>
+        <div class="badge badge-step">LANGKAH KEDUA</div>
+        <p>Pastikan tabel <code>halaqah</code> sudah diisi sebelum mengisi tabel ini.</p>
+
+        <table>
+            <thead><tr><th>Kolom</th><th>Cara Mengisi</th></tr></thead>
+            <tbody>
+                <tr>
+                    <td><code>id</code></td>
+                    <td>Jangan diisi. Sistem otomatis mengisi UUID.</td>
+                </tr>
+                <tr>
+                    <td><code>nis</code></td>
+                    <td>Nomor Induk Santri. Harus unik, tidak boleh sama antar santri.</td>
+                </tr>
+                <tr>
+                    <td><code>nama_lengkap</code></td>
+                    <td>Nama santri sesuai ijazah.</td>
+                </tr>
+                <tr>
+                    <td><code>halaqah_id</code></td>
+                    <td>Isi dengan kode halaqah sesuai tabel halaqah. Contoh: <code>A</code> atau <code>B</code>.</td>
+                </tr>
+                <tr>
+                    <td><code>status_aktif</code></td>
+                    <td>Centang <strong>True</strong> untuk santri aktif. Santri yang keluar/lulus diubah ke <strong>False</strong> agar tidak muncul di daftar absen.</td>
+                </tr>
+                <tr>
+                    <td><code>JK</code></td>
+                    <td>Jenis Kelamin. Isi dengan <code>L</code> untuk Ikhwan atau <code>P</code> untuk Akhwat. <strong>Wajib diisi</strong> — digunakan untuk mengelompokkan tampilan absensi.</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <div class="alert-info">
+            <strong>ℹ️ Mengapa kolom JK penting?</strong><br>
+            Aplikasi secara otomatis mengelompokkan daftar absensi menjadi dua grup: <strong>👳 Ikhwan</strong> dan <strong>🧕 Akhwat</strong>. Jika kolom <code>JK</code> tidak diisi, santri tidak akan masuk ke grup manapun dan tidak muncul di layar.
+        </div>
+
+        <hr>
+
+        <!-- ===== KEGIATAN ===== -->
+        <h2>3. Mengisi Tabel: <code>kegiatan</code></h2>
+        <div class="badge badge-step">LANGKAH KETIGA</div>
+        <p>Tabel ini mengatur jadwal kegiatan yang akan diabsen. Ada dua tipe kegiatan yang perlu dipahami.</p>
+
+        <table>
+            <thead><tr><th>Kolom</th><th>Cara Mengisi</th></tr></thead>
+            <tbody>
+                <tr>
+                    <td><code>nama_kegiatan</code></td>
+                    <td>Nama kegiatan. Contoh: <code>Jama'ah Subuh</code>, <code>Ngaji Jurumiyah</code>.</td>
+                </tr>
+                <tr>
+                    <td><code>pengajar</code></td>
+                    <td>Nama Ustaz pengampu. Boleh dikosongkan jika tidak ada.</td>
+                </tr>
+                <tr>
+                    <td><code>tipe_rutinitas</code></td>
+                    <td>
+                        Isi <code>harian</code> jika kegiatan berlangsung setiap hari.<br>
+                        Isi <code>mingguan</code> jika kegiatan hanya pada hari-hari tertentu dalam seminggu.
+                    </td>
+                </tr>
+                <tr>
+                    <td><code>hari_aktif</code></td>
+                    <td>
+                        Kosongkan jika <code>tipe_rutinitas</code> = <code>harian</code>.<br>
+                        Isi jika <code>tipe_rutinitas</code> = <code>mingguan</code> — lihat cara pengisian di bawah.
+                    </td>
+                </tr>
+                <tr>
+                    <td><code>jenis_peserta</code></td>
+                    <td>
+                        <code>semua_santri</code> → semua santri aktif akan muncul.<br>
+                        <code>halaqah_spesifik</code> → hanya santri dari halaqah tertentu yang muncul.
+                    </td>
+                </tr>
+                <tr>
+                    <td><code>halaqah_id</code></td>
+                    <td>Isi jika <code>jenis_peserta</code> = <code>halaqah_spesifik</code>. Contoh: <code>A</code> atau <code>B</code>. Kosongkan jika semua santri.</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <div class="step-box">
+            <h3>📅 Tipe Kegiatan & Cara Pengisian</h3>
+            <br>
+            <strong>Tipe 1 — Kegiatan Harian (muncul setiap hari)</strong><br>
+            Contoh: Jama'ah Subuh, Jama'ah Maghrib, Qiraatul Quran.<br>
+            <table style="margin-top: 10px;">
+                <thead><tr><th>tipe_rutinitas</th><th>hari_aktif</th></tr></thead>
+                <tbody><tr><td><code>harian</code></td><td>Kosongkan (NULL)</td></tr></tbody>
+            </table>
+            <br>
+            <strong>Tipe 2 — Kegiatan Mingguan (hari tertentu saja)</strong><br>
+            Contoh: Ngaji Jurumiyah setiap Senin & Kamis, Muhadharah setiap Kamis.<br>
+            <table style="margin-top: 10px;">
+                <thead><tr><th>tipe_rutinitas</th><th>hari_aktif</th><th>Keterangan</th></tr></thead>
+                <tbody>
+                    <tr><td><code>mingguan</code></td><td><code>[1]</code></td><td>Setiap Ahad saja</td></tr>
+                    <tr><td><code>mingguan</code></td><td><code>[5]</code></td><td>Setiap Kamis saja</td></tr>
+                    <tr><td><code>mingguan</code></td><td><code>[2,5]</code></td><td>Senin & Kamis</td></tr>
+                    <tr><td><code>mingguan</code></td><td><code>[2,4,6]</code></td><td>Senin, Rabu & Jumat</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="alert-warning">
+            <strong>⚠️ Penting: Kolom <code>hari_aktif</code> tidak bisa diisi melalui UI Supabase.</strong><br>
+            Kolom ini bertipe array integer. Supabase Table Editor tidak mendukung input array secara langsung dan akan muncul error "<em>Value is an invalid array</em>".<br><br>
+            <strong>Solusi: Gunakan SQL Editor di Supabase.</strong><br>
+            Klik menu <strong>SQL Editor</strong> di sidebar kiri, lalu jalankan query berikut:
+            <div class="code-block">
+-- Menambah kegiatan baru dengan hari tertentu<br>
+INSERT INTO kegiatan (nama_kegiatan, tipe_rutinitas, hari_aktif, jenis_peserta)<br>
+VALUES ('Ngaji Jurumiyah', 'mingguan', ARRAY[2,5], 'semua_santri');<br><br>
+-- Mengubah hari_aktif kegiatan yang sudah ada<br>
+UPDATE kegiatan<br>
+SET hari_aktif = ARRAY[2,5]<br>
+WHERE nama_kegiatan = 'Ngaji Jurumiyah';
+            </div>
+            Kolom <code>nama_kegiatan</code>, <code>tipe_rutinitas</code>, dan <code>jenis_peserta</code> tetap bisa diisi via Table Editor seperti biasa.
+        </div>
+
+        <div class="step-box">
+            <h3>🗓️ Referensi Kode Hari</h3>
+            Sistem menggunakan angka <strong>1 sampai 7</strong> untuk menentukan hari:
+            <br><br>
+            <code>1</code> = Ahad/Minggu &nbsp;|&nbsp;
+            <code>2</code> = Senin &nbsp;|&nbsp;
+            <code>3</code> = Selasa &nbsp;|&nbsp;
+            <code>4</code> = Rabu<br>
+            <code>5</code> = Kamis &nbsp;|&nbsp;
+            <code>6</code> = Jumat &nbsp;|&nbsp;
+            <code>7</code> = Sabtu
+        </div>
+
+        <hr>
+
+        <!-- ===== PERIZINAN ===== -->
+        <h2>4. Mengisi Tabel: <code>perizinan_pulang</code></h2>
+        <div class="badge badge-warning">SITUASIONAL</div>
+        <p>Isi tabel ini ketika ada santri yang izin pulang keluar pondok. Selama data santri ada di tabel ini dengan status <code>berjalan</code>, absennya akan otomatis terkunci dan tidak bisa diubah oleh pengurus.</p>
+
+        <table>
+            <thead><tr><th>Kolom</th><th>Cara Mengisi</th></tr></thead>
+            <tbody>
+                <tr>
+                    <td><code>id</code></td>
+                    <td>Jangan diisi. Otomatis diisi sistem.</td>
+                </tr>
+                <tr>
+                    <td><code>santri_id</code></td>
+                    <td>Pilih santri yang bersangkutan dari dropdown.</td>
+                </tr>
+                <tr>
+                    <td><code>waktu_pulang</code></td>
+                    <td>Tanggal dan jam santri berangkat keluar pondok.</td>
+                </tr>
+                <tr>
+                    <td><code>rencana_kembali</code></td>
+                    <td>Tanggal santri dijadwalkan kembali ke pondok.</td>
+                </tr>
+                <tr>
+                    <td><code>waktu_kembali_aktual</code></td>
+                    <td>Kosongkan dulu. Isi nanti ketika santri sudah benar-benar kembali.</td>
+                </tr>
+                <tr>
+                    <td><code>alasan</code></td>
+                    <td>Alasan kepulangan. Contoh: <code>Libur semester</code>, <code>Ada keperluan keluarga</code>.</td>
+                </tr>
+                <tr>
+                    <td><code>status_izin</code></td>
+                    <td>
+                        Isi <code>berjalan</code> saat santri baru berangkat pulang.<br>
+                        Ubah ke <code>selesai</code> ketika santri sudah kembali ke pondok.
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+
+        <div class="alert-info">
+            <strong>ℹ️ Alur penggunaan perizinan:</strong><br>
+            1. Santri minta izin → Insert baris baru, isi semua kolom, set <code>status_izin</code> = <code>berjalan</code>.<br>
+            2. Santri sudah kembali → Edit baris tersebut, isi <code>waktu_kembali_aktual</code> dan ubah <code>status_izin</code> ke <code>selesai</code>.<br>
+            3. Absen santri otomatis normal kembali setelah status diubah ke <code>selesai</code>.
+        </div>
+
+        <hr>
+
+        <!-- ===== MEKANISME NIHIL ===== -->
+        <h2>5. Memahami Mekanisme "Nihil" (Penting!)</h2>
+        <p>Ini adalah logika inti yang membuat pengurus Ikhwan dan Akhwat bisa input absen <strong>secara bersamaan</strong> tanpa saling menimpa data.</p>
+
+        <div class="step-box">
+            <strong>Cara kerjanya:</strong><br><br>
+            • Di aplikasi, setiap santri memiliki status default <strong>strip ( - )</strong> yang disebut <em>nihil</em>.<br>
+            • Saat tombol <strong>Simpan</strong> ditekan, sistem hanya mengirimkan data santri yang statusnya <strong>bukan nihil</strong> (Hadir, Sakit, Izin, Ghoib, atau Pulang).<br>            • Santri yang statusnya masih <em>nihil</em> <strong>tidak dikirim sama sekali</strong> ke database.<br><br>
+            <strong>Dampaknya:</strong><br>
+            Pengurus Ikhwan hanya perlu mengisi daftar santri laki-laki, lalu simpan. Data santri perempuan yang nihil tidak akan terkirim dan tidak menimpa data apapun. Pengurus Akhwat bisa melakukan hal yang sama secara terpisah.
+        </div>
+
+        <div class="alert-info">
+            <strong>ℹ️ Kolom <code>keterangan</code> di tabel absensi</strong><br>
+            Tabel <code>absensi</code> memiliki kolom <code>keterangan</code> yang saat ini belum digunakan di aplikasi. Kolom ini disiapkan untuk kebutuhan masa depan, misalnya mencatat alasan sakit atau keterangan tambahan lainnya. Untuk saat ini biarkan nilainya NULL.
+        </div>
+
+    </div>
+
+    <div class="footer">
+        &copy; 2026 Sistem Absensi Pesantren - Admin Manual
+    </div>
+</div>
+
+</body>
+</html>
